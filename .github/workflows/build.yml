@@ -1,0 +1,45 @@
+name: build-ipa
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: checkout patch
+        uses: actions/checkout@v4
+        with:
+          path: patch
+      - name: checkout sing-box-for-apple
+        uses: actions/checkout@v4
+        with:
+          repository: SagerNet/sing-box-for-apple
+          ref: dev
+          path: sfi
+          submodules: recursive
+      - name: apply patch
+        run: |
+          cp patch/Patch/AutoConnect.swift sfi/SFI/AutoConnect.swift
+          python3 patch/Patch/patch_application.py sfi/SFI/Application.swift
+          grep -n "AutoConnect.start" sfi/SFI/Application.swift
+      - name: build
+        run: |
+          cd sfi
+          xcodebuild build -skipPackagePluginValidation \
+            -project sing-box.xcodeproj -scheme SFI -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            BASE_PACKAGE_IDENTIFIER=com.yg.nodecli \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tail -40
+      - name: package
+        run: |
+          APP=$(find sfi/build -name 'sing-box.app' -path '*Release-iphoneos*' -maxdepth 6 | head -1)
+          echo "APP=$APP"
+          plutil -p "$APP/Info.plist" | grep -i bundleidentifier
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/NodeCli.app
+          zip -qr NodeCli-unsigned.ipa Payload
+          ls -l NodeCli-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nodecli-ipa
+          path: NodeCli-unsigned.ipa
