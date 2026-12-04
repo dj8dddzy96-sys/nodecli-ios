@@ -1,0 +1,37 @@
+workflows:
+  ios-ipa:
+    name: NodeCli IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      vars:
+        BASE_ID: com.yg.nodecli
+    scripts:
+      - name: fetch kernel and patch
+        script: |
+          set -e
+          git clone --recursive -b dev https://github.com/SagerNet/sing-box-for-apple.git sfi
+          cp Patch/AutoConnect.swift sfi/SFI/AutoConnect.swift
+          python3 Patch/patch_application.py sfi/SFI/Application.swift
+          grep -n "AutoConnect.start" sfi/SFI/Application.swift
+      - name: build
+        script: |
+          set -e
+          cd sfi
+          xcodebuild build -skipPackagePluginValidation \
+            -project sing-box.xcodeproj -scheme SFI -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            BASE_PACKAGE_IDENTIFIER=$BASE_ID \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+      - name: package ipa
+        script: |
+          set -e
+          APP=$(find sfi/build -name 'sing-box.app' -path '*Release-iphoneos*' | head -1)
+          echo "APP=$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/NodeCli.app
+          zip -qr NodeCli-unsigned.ipa Payload
+          ls -l NodeCli-unsigned.ipa
+    artifacts:
+      - NodeCli-unsigned.ipa
