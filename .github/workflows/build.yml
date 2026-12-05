@@ -43,8 +43,60 @@ jobs:
         run: |
           cp patch/Patch/AutoConnect.swift sfi/SFI/AutoConnect.swift
           python3 patch/Patch/patch_application.py sfi/SFI/Application.swift
-          perl -0pi -e 's/^struct ServiceToggleControl: ControlWidget \{/@available(iOS 18.0, *)\nstruct ServiceToggleControl: ControlWidget {/m' sfi/WidgetExtension/ServiceToggleControl.swift
-          head -20 sfi/WidgetExtension/ServiceToggleControl.swift
+          cat > sfi/WidgetExtension/ServiceToggleControl.swift <<'SWIFT'
+          import AppIntents
+          import SwiftUI
+          import WidgetKit
+
+          @available(iOS 18.0, *)
+          struct ServiceToggleControl: ControlWidget {
+              var body: some ControlWidgetConfiguration {
+                  StaticControlConfiguration(
+                      kind: WidgetAppConfiguration.widgetControlKind,
+                      provider: Provider()
+                  ) { value in
+                      ControlWidgetToggle(
+                          "sing-box",
+                          isOn: value,
+                          action: ToggleServiceControlIntent()
+                      ) { isOn in
+                          Label(isOn ? "Running" : "Stopped", systemImage: "shippingbox.fill")
+                              .controlWidgetActionHint(isOn ? "Stop" : "Start")
+                      }
+                      .tint(.init(red: CGFloat(Double(69) / 255), green: CGFloat(Double(90) / 255), blue: CGFloat(Double(100) / 255)))
+                  }
+                  .displayName("Toggle")
+                  .description("Start or stop sing-box service.")
+              }
+          }
+
+          @available(iOS 18.0, *)
+          extension ServiceToggleControl {
+              struct Provider: ControlValueProvider {
+                  var previewValue: Bool {
+                      false
+                  }
+
+                  func currentValue() async throws -> Bool {
+                      try await WidgetTunnelControl.currentIsStarted()
+                  }
+              }
+          }
+
+          @available(iOS 18.0, *)
+          struct ToggleServiceControlIntent: SetValueIntent {
+              static var title: LocalizedStringResource = "Toggle sing-box"
+
+              @Parameter(title: "Running")
+              var value: Bool
+
+              func perform() async throws -> some IntentResult {
+                  try await WidgetTunnelControl.setStarted(value)
+                  return .result()
+              }
+          }
+          SWIFT
+
           grep -n "AutoConnect.start" sfi/SFI/Application.swift
       - name: build
         run: |
