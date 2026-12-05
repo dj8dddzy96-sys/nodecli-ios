@@ -43,7 +43,8 @@ jobs:
         run: |
           cp patch/Patch/AutoConnect.swift sfi/SFI/AutoConnect.swift
           python3 patch/Patch/patch_application.py sfi/SFI/Application.swift
-          python3 patch/Patch/patch_widget.py sfi/WidgetExtension/ServiceToggleControl.swift
+          perl -0pi -e 's/^struct ServiceToggleControl: ControlWidget \{/@available(iOS 18.0, *)\nstruct ServiceToggleControl: ControlWidget {/m' sfi/WidgetExtension/ServiceToggleControl.swift
+          head -20 sfi/WidgetExtension/ServiceToggleControl.swift
           grep -n "AutoConnect.start" sfi/SFI/Application.swift
       - name: build
         run: |
