@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: checkout patch
         uses: actions/checkout@v4
@@ -23,17 +23,17 @@ jobs:
           grep -n "AutoConnect.start" sfi/SFI/Application.swift
       - name: build
         run: |
+          set -o pipefail
+          xcodebuild -version
           cd sfi
-          xcodebuild build -skipPackagePluginValidation \
-            -project sing-box.xcodeproj -scheme SFI -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath build \
-            BASE_PACKAGE_IDENTIFIER=com.yg.nodecli \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            | tail -40
+          xcodebuild build -skipPackagePluginValidation             -project sing-box.xcodeproj -scheme SFI -configuration Release             -destination 'generic/platform=iOS' -derivedDataPath build             BASE_PACKAGE_IDENTIFIER=com.yg.nodecli             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""             2>&1 | tail -60
       - name: package
         run: |
-          APP=$(find sfi/build -name 'sing-box.app' -path '*Release-iphoneos*' -maxdepth 6 | head -1)
+          echo "--- all .app candidates ---"
+          find sfi/build -maxdepth 6 -name '*.app' | head -20
+          APP=$(find sfi/build -maxdepth 6 -name '*.app' | head -1)
           echo "APP=$APP"
+          test -n "$APP"
           plutil -p "$APP/Info.plist" | grep -i bundleidentifier
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/NodeCli.app
