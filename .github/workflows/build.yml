@@ -14,6 +14,13 @@ jobs:
         with:
           go-version: 'stable'
           cache: false
+      - name: cache go
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-macos-modcache
       - name: checkout sing-box core
         uses: actions/checkout@v4
         with:
@@ -97,6 +104,8 @@ jobs:
           }
           SWIFT
 
+          perl -0pi -e 's/\@main/\@available(iOS 18.0, *)\n\@main/' sfi/WidgetExtension/ExtensionBundle.swift
+          head -8 sfi/WidgetExtension/ExtensionBundle.swift
           grep -n "AutoConnect.start" sfi/SFI/Application.swift
       - name: build
         run: |
